@@ -1,377 +1,92 @@
-# This workflow uses actions that are not certified by GitHub.
-# They are provided by a third-party and are governed by
-# separate terms of service, privacy policy, and support
-# documentation.
+# One-game build for this fork, based on msbuild.yml by yak3d and perchik71 (GPLv3).
 #
-# Authors: yak3d, perchik71
-# Data: 07/11/2024
-# License: GPLv3
+# This version only belongs on its own branch, never on master, so it can't end up in a pull request.
+# To use it: Actions > MSBuild > Run workflow > pick this branch under "Use workflow from".
 
 name: MSBuild
+run-name: ${{ inputs.game }} from ${{ inputs.branch }}
 
 on:
   workflow_dispatch:
     inputs:
-      release_type:
-        description: 'Тип релиза для публикации'
+      game:
+        description: 'Game to build'
         required: true
         type: choice
         options:
-          - prerelease
-          - release
+          - Skyrim SE
+          - Fallout 4
+          - Starfield
+      branch:
+        description: 'Branch to build'
+        required: true
+        type: string
+        default: master
 
 env:
-  # Path to the solution file relative to the root of the project.
-  SOLUTION_FILE_PATH: .
-  # Configuration type to build.
-  # You can convert this to a build matrix if you need coverage of multiple configuration types.
-  # https://docs.github.com/actions/learn-github-actions/managing-complex-workflows#using-a-build-matrix
-  BUILD_CONFIGURATION: Release
-  BUILD_NOAVX2_CONFIGURATION: Release-NoAVX2
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
 
 permissions:
   contents: read
 
 jobs:
-  build-master:
+  build:
     runs-on: windows-2022
 
     steps:
+    # Checks out the chosen branch, not the branch this file is on
     - uses: actions/checkout@v6
       with:
+        ref: ${{ inputs.branch }}
         submodules: recursive
-        
-      # gets the short sha to append it to the archive name
-    - name: Get short SHA
-      run: echo "SHORT_SHA=$("${{ github.sha }}".SubString(0, 8))" >> $env:GITHUB_ENV
-      
-    - name: Add MSBuild to PATH
-      uses: microsoft/setup-msbuild@v3
 
-    - name: Build
-      working-directory: ${{env.GITHUB_WORKSPACE}}
-      # Add additional options to the MSBuild command line here (like platform or verbosity level).
-      # See https://docs.microsoft.com/visualstudio/msbuild/msbuild-command-line-reference
-      run: msbuild /m /p:Configuration=${{env.BUILD_CONFIGURATION}} ${{env.SOLUTION_FILE_PATH}}
-
-    # SSE
-
-    - name: Make Bundle Directory
-      working-directory: ${{env.GITHUB_WORKSPACE}}
-      run: New-Item -ItemType Directory -Path "ckpe-sse-master-${{env.SHORT_SHA}}"
-
-    - name: Copy SSE CKPE
-      working-directory: ${{env.GITHUB_WORKSPACE}}
-      run: Get-ChildItem -Recurse -Path ".\x64" -Include "ckpe_loader.exe", "winhttp.dll", "ckpe.dll", "ckpe.common.dll", "ckpe.skyrimse.dll", "ckpe.pluginapi.dll" | ForEach-Object { Copy-Item -Path $_.FullName -Destination (Join-Path "ckpe-sse-master-${{env.SHORT_SHA}}" $_.Name) -Force }
-
-    - name: Copy Others to SSE
-      working-directory: ${{env.GITHUB_WORKSPACE}}
-      run: Get-ChildItem -Path .\Others -Recurse | ForEach-Object { Copy-Item -Path $_.FullName -Destination (Join-Path "ckpe-sse-master-${{env.SHORT_SHA}}" $_.Name) -Force }
-
-    - name: Copy SSE Dialog
-      working-directory: ${{env.GITHUB_WORKSPACE}}
-      run: Copy-Item -Path Dialogs\SSE\*.pak "ckpe-sse-master-${{env.SHORT_SHA}}"
-      
-    - name: Copy SSE D3DCompiler
-      working-directory: ${{env.GITHUB_WORKSPACE}}
-      run: Copy-Item -Path d3dcompiler\*.dll "ckpe-sse-master-${{env.SHORT_SHA}}"
-
-    - name: Copy SSE Stuff
-      working-directory: ${{env.GITHUB_WORKSPACE}}
-      run: Copy-Item -Path .\Stuffs\SSE\*.* -Destination "ckpe-sse-master-${{env.SHORT_SHA}}" -Recurse -Force
-      
-    - name: Copy SSE Tools
-      working-directory: ${{env.GITHUB_WORKSPACE}}
-      run: Copy-Item -Path .\Stuffs\SSE\Tools -Destination "ckpe-sse-master-${{env.SHORT_SHA}}" -Recurse -Force
-      
-    - name: Copy Custom Theme Stuff
-      working-directory: ${{env.GITHUB_WORKSPACE}}
-      run: Get-ChildItem -Path .\Stuffs\CustomTheme -Recurse | ForEach-Object { Copy-Item -Path $_.FullName -Destination (Join-Path "ckpe-sse-master-${{env.SHORT_SHA}}" $_.Name) -Force }
-      
-    - name: Copy SSE Vortex Stuff
-      working-directory: ${{env.GITHUB_WORKSPACE}}
-      run: Get-ChildItem -Path .\Stuffs\Vortex -Recurse | ForEach-Object { Copy-Item -Path $_.FullName -Destination (Join-Path "ckpe-sse-master-${{env.SHORT_SHA}}" $_.Name) -Force }
-      
-    - name: Upload SSE build artifacts
-      uses: actions/upload-artifact@v6
-      with:
-        name: ckpe-sse-master-${{env.SHORT_SHA}}
-        path: "ckpe-sse-master-${{env.SHORT_SHA}}"
-        
-    # FO4
-
-    - name: Make Bundle Directory
-      working-directory: ${{env.GITHUB_WORKSPACE}}
-      run: New-Item -ItemType Directory -Path "ckpe-fo4-master-${{env.SHORT_SHA}}"
-
-    - name: Copy FO4 CKPE
-      working-directory: ${{env.GITHUB_WORKSPACE}}
-      run: Get-ChildItem -Recurse -Path ".\x64" -Include "ckpe_loader.exe", "winhttp.dll", "ckpe.dll", "ckpe.common.dll", "ckpe.fallout4.dll", "ckpe.pluginapi.dll" | ForEach-Object { Copy-Item -Path $_.FullName -Destination (Join-Path "ckpe-fo4-master-${{env.SHORT_SHA}}" $_.Name) -Force }
-
-    - name: Copy Others to FO4
-      working-directory: ${{env.GITHUB_WORKSPACE}}
-      run: Get-ChildItem -Path .\Others -Recurse | ForEach-Object { Copy-Item -Path $_.FullName -Destination (Join-Path "ckpe-fo4-master-${{env.SHORT_SHA}}" $_.Name) -Force }
-
-    - name: Copy FO4 Dialog
-      working-directory: ${{env.GITHUB_WORKSPACE}}
-      run: Copy-Item -Path Dialogs\FO4\*.pak "ckpe-fo4-master-${{env.SHORT_SHA}}"
-      
-    - name: Copy FO4 D3DCompiler
-      working-directory: ${{env.GITHUB_WORKSPACE}}
-      run: Copy-Item -Path d3dcompiler\*.dll "ckpe-fo4-master-${{env.SHORT_SHA}}"
-
-    - name: Copy FO4 Stuff
-      working-directory: ${{env.GITHUB_WORKSPACE}}
-      run: Copy-Item -Path .\Stuffs\FO4\*.* -Destination "ckpe-fo4-master-${{env.SHORT_SHA}}" -Recurse -Force
-      
-    - name: Copy FO4 Stuff 2
-      working-directory: ${{env.GITHUB_WORKSPACE}}
-      run: Copy-Item -Path .\Stuffs\FO4\Data -Destination "ckpe-fo4-master-${{env.SHORT_SHA}}" -Recurse -Force
-      
-    - name: Copy FO4 Tools
-      working-directory: ${{env.GITHUB_WORKSPACE}}
-      run: Copy-Item -Path .\Stuffs\FO4\Tools -Destination "ckpe-fo4-master-${{env.SHORT_SHA}}" -Recurse -Force
-      
-    - name: Copy Custom Theme Stuff
-      working-directory: ${{env.GITHUB_WORKSPACE}}
-      run: Get-ChildItem -Path .\Stuffs\CustomTheme -Recurse | ForEach-Object { Copy-Item -Path $_.FullName -Destination (Join-Path "ckpe-fo4-master-${{env.SHORT_SHA}}" $_.Name) -Force }
-      
-    - name: Copy FO4 Vortex Stuff
-      working-directory: ${{env.GITHUB_WORKSPACE}}
-      run: Get-ChildItem -Path .\Stuffs\Vortex -Recurse | ForEach-Object { Copy-Item -Path $_.FullName -Destination (Join-Path "ckpe-fo4-master-${{env.SHORT_SHA}}" $_.Name) -Force }
-      
-    - name: Upload FO4 build artifacts
-      uses: actions/upload-artifact@v6
-      with:
-        name: ckpe-fo4-master-${{env.SHORT_SHA}}
-        path: "ckpe-fo4-master-${{env.SHORT_SHA}}"
-        
-    # SF
-
-    - name: Make Bundle Directory
-      working-directory: ${{env.GITHUB_WORKSPACE}}
-      run: New-Item -ItemType Directory -Path "ckpe-sf-master-${{env.SHORT_SHA}}"
-
-    - name: Copy SF CKPE
-      working-directory: ${{env.GITHUB_WORKSPACE}}
-      run: Get-ChildItem -Recurse -Path ".\x64" -Include "ckpe_loader.exe", "winhttp.dll", "ckpe.dll", "ckpe.common.dll", "ckpe.starfield.dll", "ckpe.pluginapi.dll" | ForEach-Object { Copy-Item -Path $_.FullName -Destination (Join-Path "ckpe-sf-master-${{env.SHORT_SHA}}" $_.Name) -Force }
-
-    - name: Copy Others to SF
-      working-directory: ${{env.GITHUB_WORKSPACE}}
-      run: Get-ChildItem -Path .\Others -Recurse | ForEach-Object { Copy-Item -Path $_.FullName -Destination (Join-Path "ckpe-sf-master-${{env.SHORT_SHA}}" $_.Name) -Force }
-
-    - name: Copy SF Database
-      working-directory: ${{env.GITHUB_WORKSPACE}}
-      run: Copy-Item -Path Database\SF\*.pak "ckpe-sf-master-${{env.SHORT_SHA}}"
-
-    - name: Copy SF Dialog
-      working-directory: ${{env.GITHUB_WORKSPACE}}
-      run: Copy-Item -Path Dialogs\SF\*.pak "ckpe-sf-master-${{env.SHORT_SHA}}"
-
-    - name: Copy SF Stuff
-      working-directory: ${{env.GITHUB_WORKSPACE}}
-      run: Get-ChildItem -Path .\Stuffs\SF -Recurse | ForEach-Object { Copy-Item -Path $_.FullName -Destination (Join-Path "ckpe-sf-master-${{env.SHORT_SHA}}" $_.Name) -Force }
-      
-    - name: Copy SF Vortex Stuff
-      working-directory: ${{env.GITHUB_WORKSPACE}}
-      run: Get-ChildItem -Path .\Stuffs\Vortex -Recurse | ForEach-Object { Copy-Item -Path $_.FullName -Destination (Join-Path "ckpe-sf-master-${{env.SHORT_SHA}}" $_.Name) -Force }
-      
-    - name: Upload SF build artifacts
-      uses: actions/upload-artifact@v6
-      with:
-        name: ckpe-sf-master-${{env.SHORT_SHA}}
-        path: "ckpe-sf-master-${{env.SHORT_SHA}}"
-        
-  noavx2-build-master:
-    runs-on: windows-2022
-
-    steps:
-    - uses: actions/checkout@v6
-      with:
-        submodules: recursive
-        
-      # gets the short sha to append it to the archive name
-    - name: Get short SHA
-      run: echo "SHORT_SHA=$("${{ github.sha }}".SubString(0, 8))" >> $env:GITHUB_ENV
-      
-    - name: Add MSBuild to PATH
-      uses: microsoft/setup-msbuild@v3
-
-    - name: Build
-      working-directory: ${{env.GITHUB_WORKSPACE}}
-      # Add additional options to the MSBuild command line here (like platform or verbosity level).
-      # See https://docs.microsoft.com/visualstudio/msbuild/msbuild-command-line-reference
-      run: msbuild /m /p:Configuration=${{env.BUILD_NOAVX2_CONFIGURATION}} ${{env.SOLUTION_FILE_PATH}}
-
-    # SSE
-
-    - name: Make Bundle Directory
-      working-directory: ${{env.GITHUB_WORKSPACE}}
-      run: New-Item -ItemType Directory -Path "ckpe-sse-master-noavx2-${{env.SHORT_SHA}}"
-
-    - name: Copy SSE CKPE
-      working-directory: ${{env.GITHUB_WORKSPACE}}
-      run: Get-ChildItem -Recurse -Path ".\x64" -Include "ckpe_loader.exe", "winhttp.dll", "ckpe.dll", "ckpe.common.dll", "ckpe.skyrimse.dll", "ckpe.pluginapi.dll" | ForEach-Object { Copy-Item -Path $_.FullName -Destination (Join-Path "ckpe-sse-master-noavx2-${{env.SHORT_SHA}}" $_.Name) -Force }
-
-    - name: Copy Others to SSE
-      working-directory: ${{env.GITHUB_WORKSPACE}}
-      run: Get-ChildItem -Path .\Others -Recurse | ForEach-Object { Copy-Item -Path $_.FullName -Destination (Join-Path "ckpe-sse-master-noavx2-${{env.SHORT_SHA}}" $_.Name) -Force }
-
-    - name: Copy SSE Dialog
-      working-directory: ${{env.GITHUB_WORKSPACE}}
-      run: Copy-Item -Path Dialogs\SSE\*.pak "ckpe-sse-master-noavx2-${{env.SHORT_SHA}}"
-      
-    - name: Copy SSE D3DCompiler
-      working-directory: ${{env.GITHUB_WORKSPACE}}
-      run: Copy-Item -Path d3dcompiler\*.dll "ckpe-sse-master-noavx2-${{env.SHORT_SHA}}"
-
-    - name: Copy SSE Stuff
-      working-directory: ${{env.GITHUB_WORKSPACE}}
-      run: Copy-Item -Path .\Stuffs\SSE\*.* -Destination "ckpe-sse-master-noavx2-${{env.SHORT_SHA}}" -Recurse -Force
-      
-    - name: Copy SSE Tools
-      working-directory: ${{env.GITHUB_WORKSPACE}}
-      run: Copy-Item -Path .\Stuffs\SSE\Tools -Destination "ckpe-sse-master-noavx2-${{env.SHORT_SHA}}" -Recurse -Force
-      
-    - name: Copy Custom Theme Stuff
-      working-directory: ${{env.GITHUB_WORKSPACE}}
-      run: Get-ChildItem -Path .\Stuffs\CustomTheme -Recurse | ForEach-Object { Copy-Item -Path $_.FullName -Destination (Join-Path "ckpe-sse-master-noavx2-${{env.SHORT_SHA}}" $_.Name) -Force }
-      
-    - name: Copy SSE Vortex Stuff
-      working-directory: ${{env.GITHUB_WORKSPACE}}
-      run: Get-ChildItem -Path .\Stuffs\Vortex -Recurse | ForEach-Object { Copy-Item -Path $_.FullName -Destination (Join-Path "ckpe-sse-master-noavx2-${{env.SHORT_SHA}}" $_.Name) -Force }
-      
-    - name: Upload SSE build artifacts
-      uses: actions/upload-artifact@v6
-      with:
-        name: ckpe-sse-master-noavx2-${{env.SHORT_SHA}}
-        path: "ckpe-sse-master-noavx2-${{env.SHORT_SHA}}"
-        
-    # FO4
-
-    - name: Make Bundle Directory
-      working-directory: ${{env.GITHUB_WORKSPACE}}
-      run: New-Item -ItemType Directory -Path "ckpe-fo4-master-noavx2-${{env.SHORT_SHA}}"
-
-    - name: Copy FO4 CKPE
-      working-directory: ${{env.GITHUB_WORKSPACE}}
-      run: Get-ChildItem -Recurse -Path ".\x64" -Include "ckpe_loader.exe", "winhttp.dll", "ckpe.dll", "ckpe.common.dll", "ckpe.fallout4.dll", "ckpe.pluginapi.dll" | ForEach-Object { Copy-Item -Path $_.FullName -Destination (Join-Path "ckpe-fo4-master-noavx2-${{env.SHORT_SHA}}" $_.Name) -Force }
-
-    - name: Copy Others to FO4
-      working-directory: ${{env.GITHUB_WORKSPACE}}
-      run: Get-ChildItem -Path .\Others -Recurse | ForEach-Object { Copy-Item -Path $_.FullName -Destination (Join-Path "ckpe-fo4-master-noavx2-${{env.SHORT_SHA}}" $_.Name) -Force }
-
-    - name: Copy FO4 Dialog
-      working-directory: ${{env.GITHUB_WORKSPACE}}
-      run: Copy-Item -Path Dialogs\FO4\*.pak "ckpe-fo4-master-noavx2-${{env.SHORT_SHA}}"
-      
-    - name: Copy FO4 D3DCompiler
-      working-directory: ${{env.GITHUB_WORKSPACE}}
-      run: Copy-Item -Path d3dcompiler\*.dll "ckpe-fo4-master-noavx2-${{env.SHORT_SHA}}"
-
-    - name: Copy FO4 Stuff
-      working-directory: ${{env.GITHUB_WORKSPACE}}
-      run: Copy-Item -Path .\Stuffs\FO4\*.* -Destination "ckpe-fo4-master-noavx2-${{env.SHORT_SHA}}" -Recurse -Force
-      
-    - name: Copy FO4 Stuff 2
-      working-directory: ${{env.GITHUB_WORKSPACE}}
-      run: Copy-Item -Path .\Stuffs\FO4\Data -Destination "ckpe-fo4-master-noavx2-${{env.SHORT_SHA}}" -Recurse -Force
-      
-    - name: Copy FO4 Tools
-      working-directory: ${{env.GITHUB_WORKSPACE}}
-      run: Copy-Item -Path .\Stuffs\FO4\Tools -Destination "ckpe-fo4-master-noavx2-${{env.SHORT_SHA}}" -Recurse -Force
-      
-    - name: Copy Custom Theme Stuff
-      working-directory: ${{env.GITHUB_WORKSPACE}}
-      run: Get-ChildItem -Path .\Stuffs\CustomTheme -Recurse | ForEach-Object { Copy-Item -Path $_.FullName -Destination (Join-Path "ckpe-fo4-master-noavx2-${{env.SHORT_SHA}}" $_.Name) -Force }
-      
-    - name: Copy FO4 Vortex Stuff
-      working-directory: ${{env.GITHUB_WORKSPACE}}
-      run: Get-ChildItem -Path .\Stuffs\Vortex -Recurse | ForEach-Object { Copy-Item -Path $_.FullName -Destination (Join-Path "ckpe-fo4-master-noavx2-${{env.SHORT_SHA}}" $_.Name) -Force }
-      
-    - name: Upload FO4 build artifacts
-      uses: actions/upload-artifact@v6
-      with:
-        name: ckpe-fo4-master-noavx2-${{env.SHORT_SHA}}
-        path: "ckpe-fo4-master-noavx2-${{env.SHORT_SHA}}"
-        
-    # SF
-
-    - name: Make Bundle Directory
-      working-directory: ${{env.GITHUB_WORKSPACE}}
-      run: New-Item -ItemType Directory -Path "ckpe-sf-master-noavx2-${{env.SHORT_SHA}}"
-
-    - name: Copy SF CKPE
-      working-directory: ${{env.GITHUB_WORKSPACE}}
-      run: Get-ChildItem -Recurse -Path ".\x64" -Include "ckpe_loader.exe", "winhttp.dll", "ckpe.dll", "ckpe.common.dll", "ckpe.starfield.dll", "ckpe.pluginapi.dll" | ForEach-Object { Copy-Item -Path $_.FullName -Destination (Join-Path "ckpe-sf-master-noavx2-${{env.SHORT_SHA}}" $_.Name) -Force }
-
-    - name: Copy Others to SF
-      working-directory: ${{env.GITHUB_WORKSPACE}}
-      run: Get-ChildItem -Path .\Others -Recurse | ForEach-Object { Copy-Item -Path $_.FullName -Destination (Join-Path "ckpe-sf-master-noavx2-${{env.SHORT_SHA}}" $_.Name) -Force }
-
-    - name: Copy SF Database
-      working-directory: ${{env.GITHUB_WORKSPACE}}
-      run: Copy-Item -Path Database\SF\*.pak "ckpe-sf-master-noavx2-${{env.SHORT_SHA}}"
-
-    - name: Copy SF Dialog
-      working-directory: ${{env.GITHUB_WORKSPACE}}
-      run: Copy-Item -Path Dialogs\SF\*.pak "ckpe-sf-master-noavx2-${{env.SHORT_SHA}}"
-
-    - name: Copy SF Stuff
-      working-directory: ${{env.GITHUB_WORKSPACE}}
-      run: Get-ChildItem -Path .\Stuffs\SF -Recurse | ForEach-Object { Copy-Item -Path $_.FullName -Destination (Join-Path "ckpe-sf-master-noavx2-${{env.SHORT_SHA}}" $_.Name) -Force }
-      
-    - name: Copy SF Vortex Stuff
-      working-directory: ${{env.GITHUB_WORKSPACE}}
-      run: Get-ChildItem -Path .\Stuffs\Vortex -Recurse | ForEach-Object { Copy-Item -Path $_.FullName -Destination (Join-Path "ckpe-sf-master-noavx2-${{env.SHORT_SHA}}" $_.Name) -Force }
-      
-    - name: Upload SF build artifacts
-      uses: actions/upload-artifact@v6
-      with:
-        name: ckpe-sf-master-noavx2-${{env.SHORT_SHA}}
-        path: "ckpe-sf-master-noavx2-${{env.SHORT_SHA}}"
-
-  publish:
-    needs: [build-master, noavx2-build-master]
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-
-    steps:
-    - name: Download build artifacts
-      uses: actions/download-artifact@v8
-      with:
-        path: artifacts
-
-    - name: Package release archives
-      run: |
-        mkdir -p dist
-        for dir in artifacts/ckpe-*; do
-          name="$(basename "$dir")"
-          (cd "$dir" && zip -qr "${GITHUB_WORKSPACE}/dist/${name}.zip" .)
-        done
-
-    - name: Publish release
+    - name: Pick the game
       env:
-        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        CKPE_PICKED_GAME: ${{ inputs.game }}
       run: |
-        SHORT_SHA="${GITHUB_SHA:0:8}"
-        
-        if [ "${{ inputs.release_type }}" = "prerelease" ]; then
-          gh release delete prerelease --repo "${GITHUB_REPOSITORY}" --cleanup-tag --yes || true
-          gh release create prerelease dist/*.zip \
-            --repo "${GITHUB_REPOSITORY}" \
-            --target "${GITHUB_SHA}" \
-            --title "Pre-release (${SHORT_SHA})" \
-            --notes "Automated pre-release build from commit ${GITHUB_SHA}." \
-            --prerelease \
-            --latest=false
-        elif [ "${{ inputs.release_type }}" = "release" ]; then
-          gh release create release_${SHORT_SHA} dist/*.zip \
-            --repo "${GITHUB_REPOSITORY}" \
-            --target "${GITHUB_SHA}" \
-            --title "Release (${SHORT_SHA})" \
-            --notes "Automated release build from commit ${GITHUB_SHA}." \
-            --latest
-        fi
+        switch ($env:CKPE_PICKED_GAME) {
+          'Skyrim SE' { $short = 'SSE'; $project = 'SkyrimSE' }
+          'Fallout 4' { $short = 'FO4'; $project = 'Fallout4' }
+          'Starfield' { $short = 'SF'; $project = 'Starfield' }
+          default { throw "Unknown game: $env:CKPE_PICKED_GAME" }
+        }
+        $sha = (git rev-parse HEAD).SubString(0, 8)
+        echo "CKPE_SHORT=$short" >> $env:GITHUB_ENV
+        echo "CKPE_PROJECT=$project" >> $env:GITHUB_ENV
+        echo "CKPE_BUNDLE=ckpe-$($short.ToLower())-$sha" >> $env:GITHUB_ENV
+
+    - name: Add MSBuild to PATH
+      uses: microsoft/setup-msbuild@v3
+
+    # Builds the game's DLL with everything it needs (CKPE, Common, PluginAPI, libraries) and the loader
+    - name: Build
+      run: msbuild "Creation Kit Platform Extended.sln" /m /p:Configuration=Release /p:Platform=x64 "/t:CKPE\Game\CKPE_${env:CKPE_PROJECT};CKPE\CKPE_Loader"
+
+    # Built on its own, because the solution makes winhttp.dll wait for all three games
+    - name: Build winhttp.dll
+      run: msbuild CKPE.WinHttp\CKPE.WinHttp.vcxproj /m /p:Configuration=Release /p:Platform=x64 "/p:SolutionDir=$pwd\"
+
+    # Same files as in the full build's package for that game
+    - name: Package
+      run: |
+        $ErrorActionPreference = 'Stop'
+        $items = 'x64\ckpe_loader.exe', 'x64\winhttp.dll', 'x64\CKPE.dll', 'x64\CKPE.Common.dll',
+          'x64\CKPE.PluginAPI.dll', "x64\CKPE.$env:CKPE_PROJECT.dll", 'Others\*',
+          "Dialogs\$env:CKPE_SHORT\*.pak", "Stuffs\$env:CKPE_SHORT\*", 'Stuffs\Vortex\*'
+        if ($env:CKPE_SHORT -eq 'SF') {
+          $items += 'Database\SF\*.pak'
+        } else {
+          $items += 'd3dcompiler\*.dll', 'Stuffs\CustomTheme\*'
+        }
+        New-Item -ItemType Directory -Path $env:CKPE_BUNDLE | Out-Null
+        foreach ($item in $items) {
+          if (-not (Test-Path $item)) { throw "Missing from the build: $item" }
+          Copy-Item -Path $item -Destination $env:CKPE_BUNDLE -Recurse -Force
+        }
+
+    - name: Upload build
+      uses: actions/upload-artifact@v6
+      with:
+        name: ${{ env.CKPE_BUNDLE }}
+        path: ${{ env.CKPE_BUNDLE }}
+        if-no-files-found: error
